@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseMachine — Failure Predictor</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 520px;
+      margin: 40px auto;
+      padding: 0 16px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 20px;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 16px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 0.9rem; margin-bottom: 4px; font-weight: 500; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1e293b; }
+    .result {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      display: none;
+      font-size: 0.92rem;
+    }
+    .alert { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .err { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>PulseMachine Failure Check</h1>
+    <form id="predict-form">
+      <div class="field">
+        <label for="type">Machine Type</label>
+        <select id="type" name="type" required>
+          <option value="L">L (Low)</option>
+          <option value="M">M (Medium)</option>
+          <option value="H">H (High)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="air_temperature_k">Air Temperature [K] (290–400)</label>
+        <input type="number" step="any" id="air_temperature_k" name="air_temperature_k" value="298.1" required />
+      </div>
+
+      <div class="field">
+        <label for="process_temperature_k">Process Temperature [K] (300–400)</label>
+        <input type="number" step="any" id="process_temperature_k" name="process_temperature_k" value="308.6" required />
+      </div>
+
+      <div class="field">
+        <label for="rotational_speed_rpm">Rotational Speed [rpm] (1160–2900)</label>
+        <input type="number" step="any" id="rotational_speed_rpm" name="rotational_speed_rpm" value="1551" required />
+      </div>
+
+      <div class="field">
+        <label for="torque_nm">Torque [Nm] (2–80)</label>
+        <input type="number" step="any" id="torque_nm" name="torque_nm" value="42.8" required />
+      </div>
+
+      <div class="field">
+        <label for="tool_wear_min">Tool Wear [min] (0–270)</label>
+        <input type="number" step="any" id="tool_wear_min" name="tool_wear_min" value="0" required />
+      </div>
+
+      <button type="submit">Predict Failure</button>
+    </form>
+
+    <div id="result" class="result"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("predict-form");
+    const resultBox = document.getElementById("result");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      resultBox.style.display = "block";
+      resultBox.className = "result";
+      resultBox.textContent = "Predicting...";
+
+      const payload = {
+        type: document.getElementById("type").value,
+        air_temperature_k: parseFloat(document.getElementById("air_temperature_k").value),
+        process_temperature_k: parseFloat(document.getElementById("process_temperature_k").value),
+        rotational_speed_rpm: parseFloat(document.getElementById("rotational_speed_rpm").value),
+        torque_nm: parseFloat(document.getElementById("torque_nm").value),
+        tool_wear_min: parseFloat(document.getElementById("tool_wear_min").value),
+      };
+
+      try {
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          const detail = Array.isArray(data.detail)
+            ? data.detail.map((d) => `${d.loc?.slice(-1)[0]}: ${d.msg}`).join("; ")
+            : (data.detail || "Validation or server error");
+          resultBox.className = "result err";
+          resultBox.textContent = `Error (${res.status}): ${detail}`;
+          return;
+        }
+
+        const probPct = (data.failure_probability * 100).toFixed(2);
+        if (data.machine_failure) {
+          resultBox.className = "result alert";
+          resultBox.innerHTML = `<strong>Failure Likely</strong><br>Probability: ${probPct}% (threshold: ${data.threshold})`;
+        } else {
+          resultBox.className = "result ok";
+          resultBox.innerHTML = `<strong>No Failure Predicted</strong><br>Probability: ${probPct}% (threshold: ${data.threshold})`;
+        }
+      } catch (err) {
+        resultBox.className = "result err";
+        resultBox.textContent = `Network error: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
