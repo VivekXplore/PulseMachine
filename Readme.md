@@ -1,4 +1,4 @@
-# PulseMachine — Machine Failure Predictor ||  https://pulsemachine.onrender.com
+# PulseMachine — Machine Failure Predictor | https://pulsemachine.onrender.com
 
 PulseMachine is an end-to-end predictive maintenance machine learning project and FastAPI service that predicts binary industrial **machine failure** from real-time sensor telemetry. Built on the **AI4I 2020 Predictive Maintenance Dataset** (10,000 samples), it covers exploratory data analysis, class-imbalance handling, ensemble modeling, probability threshold optimization, model serialization, a web UI, and Docker deployment.
 
